@@ -67,6 +67,37 @@ RSpec.describe Auva do
     file&.unlink
   end
 
+  def load_source(source)
+    Tempfile.create(["tokens", ".jsonc"]) do |file|
+      file.binmode
+      file.write(source)
+      file.close
+      Auva.load(file.path)
+    end
+  end
+
+  it "rejects malformed JSONC instead of loading what could be recovered" do
+    expect { load_source('{"extends":"light","colors":{"accent":"#fff"') }.to raise_error(Auva::Error, /Expected }.*line 1/)
+    expect { load_source("{}\ntrailing") }.to raise_error(Auva::Error, /line 2/)
+    expect { load_source("{\"a\xff\":1}".b) }.to raise_error(Auva::Error, /UTF-8/)
+    expect(load_source("// comment\n{\"extends\":\"light\",}")).to eq(Zaniah::Theme.light)
+  end
+
+  it "locates an unknown base theme" do
+    expect { load_source("{\n\"extends\":\"nope\"}") }.to raise_error(Auva::Error, /extends must be dark.*line 2: extends/)
+    expect(load_source('{"extends":null}')).to eq(Zaniah::Theme.dark)
+  end
+
+  it "rejects values that Zaniah cannot render" do
+    {
+      '{"shadows":{"sm":{"x":"a"}}}' => /finite number.*shadows.sm.x/,
+      '{"shadows":{"sm":{"blur":-1}}}' => /nonnegative.*shadows.sm.blur/,
+      '{"spacing":{"4":1e400}}' => /finite number.*spacing.4/,
+      '{"typography":{"size_md":0}}' => /typography.size_md/,
+      '{"motion":{"easing_standard":"bogus"}}' => /motion.easing_standard/
+    }.each { |source, message| expect { load_source(source) }.to raise_error(Auva::Error, message) }
+  end
+
   it "computes the known black and white ratio" do
     expect(Zaniah::Color.parse("#000").contrast_ratio(Zaniah::Color.parse("#fff"))).to eq(21.0)
   end

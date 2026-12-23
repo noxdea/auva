@@ -135,12 +135,13 @@ Durations are numbers in seconds. Use `linear`, `ease_in`, `ease_out`, or
 }
 ```
 
-Auva checks easing value types when loading, but does not check that an easing
-name exists. Use the supported names above. Numeric tokens are type-checked;
-Auva does not enforce sensible size or duration ranges.
+An unknown easing name fails loading. Numeric tokens must be finite, typography
+numbers must be positive, and shadow `blur` and `spread` must not be negative.
+Auva does not otherwise enforce sensible size or duration ranges.
 
 ## Read validation errors
 
+Malformed JSONC fails loading with the line of the first syntax error.
 Every category other than `extends` must be an object. Unknown categories,
 unknown members, and incompatible values fail loading. For example:
 

@@ -31,6 +31,7 @@ module Auva
   def load(path)
     source = File.read(path, encoding: "UTF-8")
     document = Kochab.parse(source)
+    raise Kochab::ParseError.new(document.errors) unless document.valid?
     tokens = document.value
     raise Error, "top-level tokens must be an object" unless tokens.is_a?(Hash)
 
@@ -64,14 +65,16 @@ module Auva
   end
 
   class ThemeBuilder
+    EASINGS = %i[linear ease_in ease_out ease_in_out].freeze
+
     def initialize(tokens, document)
       @tokens = tokens
       @document = document
-      @base = Auva.builtin(tokens.fetch("extends", "dark"))
+      validate_top_level
+      @base = Auva.builtin(tokens["extends"] || "dark")
     end
 
     def call
-      validate_top_level
       overrides = {
         colors: build_colors,
         typography: build_data(:typography),
@@ -150,7 +153,8 @@ module Auva
         converted[:color] = parse_color(converted[:color], ["shadows", key, "color"]) if converted.key?(:color)
         %i[x y blur spread].each do |name|
           next unless converted.key?(name)
-          raise_token("expected a number", ["shadows", key, name]) unless converted[name].is_a?(Numeric)
+          numeric(converted[name], ["shadows", key, name.to_s])
+          raise_token("expected a nonnegative number", ["shadows", key, name.to_s]) if %i[blur spread].include?(name) && converted[name].negative?
         end
         raise_token("expected a boolean", ["shadows", key, "inset"]) unless !converted.key?(:inset) || converted[:inset] == true || converted[:inset] == false
         result[key.to_sym] = @base.shadows.fetch(key.to_sym).with(**converted)
@@ -172,8 +176,8 @@ module Auva
 
     def validate_scalar(value, base, path)
       valid = case base
-      when Numeric then value.is_a?(Numeric)
-      when Symbol then value.is_a?(Symbol)
+      when Numeric then value.is_a?(Numeric) && value.finite? && (path.first != "typography" || value.positive?)
+      when Symbol then EASINGS.include?(value)
       when String then value.is_a?(String)
       when TrueClass, FalseClass then value == true || value == false
       else true
@@ -182,7 +186,7 @@ module Auva
     end
 
     def numeric(value, path)
-      raise_token("expected a number", path) unless value.is_a?(Numeric)
+      raise_token("expected a finite number", path) unless value.is_a?(Numeric) && value.finite?
       value
     end
 

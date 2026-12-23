@@ -117,6 +117,15 @@ RSpec.describe Auva do
     expect(title.uniq.length).to be > 1
   end
 
+  it "labels every color with its name and value" do
+    scene = Zaniah::Platform::Headless::Window.new(width: 800, height: 480)
+    scene.text_system = Auva::Png.text_system
+    scene.draw { Auva::Preview.element(Auva.builtin("dark"), category: :colors) }
+    scene.tick
+    texts = scene.text_runs.map { |run| run[2] }
+    expect(texts).to include(*Zaniah::Theme::Colors.members.map(&:to_s), "#2563a8", "#00000099")
+  end
+
   it "exports only the requested category" do
     directory = Dir.mktmpdir("auva")
     expect(Auva::CLI.run(["--builtin", "dark", "--category", "spacing", "--export", directory])).to eq(0)

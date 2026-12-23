@@ -212,48 +212,6 @@ module Auva
     end
 
     def self.bytes(theme, width: 800, height: 480, category: :colors)
-      return element_bytes(theme, width: width, height: height, category: category) if
-        %i[typography spacing radii shadows motion buttons components].include?(category.to_sym)
-      colors = category_colors(theme, category)
-      background = rgba(theme.colors.background)
-      pixels = Array.new(width * height, background)
-      colors.each_with_index do |color, index|
-        x0 = (index % 5) * (width / 5)
-        y0 = 60 + (index / 5) * 100 + category_offset(category)
-        value = rgba(color)
-        (y0...[y0 + 70, height].min).each do |y|
-          (x0...[x0 + width / 5, width].min).each { |x| pixels[y * width + x] = value }
-        end
-      end
-      encode(width, height, pixels)
-    end
-
-    def self.write_sheets(theme, directory, categories: Preview::CATEGORIES)
-      FileUtils.mkdir_p(directory)
-      categories.each do |category|
-        write(theme, File.join(directory, "#{category}.png"), category: category)
-      end
-    end
-
-    def self.category_colors(theme, category)
-      names = case category.to_sym
-      when :buttons then %i[accent accent_hover text_inverse]
-      when :typography then %i[text text_muted accent]
-      when :spacing then %i[accent info]
-      when :radii then %i[accent_hover accent]
-      when :shadows then %i[overlay_scrim border_focus]
-      when :motion then %i[success warning danger]
-      when :components then %i[accent success warning danger info]
-      else theme.colors.members
-      end
-      names.map { |name| theme.colors.public_send(name) }
-    end
-
-    def self.category_offset(category)
-      category.to_s.bytes.sum % 31
-    end
-
-    def self.element_bytes(theme, width:, height:, category:)
       preview_theme = theme.with(motion: theme.motion.with(reduced: true))
       app = Zaniah::App.new
       window = app.open_window(backend: :headless, width: width, height: height)
@@ -266,14 +224,19 @@ module Auva
       window&.close
     end
 
+    def self.write_sheets(theme, directory, categories: Preview::CATEGORIES)
+      FileUtils.mkdir_p(directory)
+      categories.each do |category|
+        write(theme, File.join(directory, "#{category}.png"), category: category)
+      end
+    end
+
     # The bundled font keeps Latin text identical across machines; installed fonts
     # only supply the characters it lacks.
     def self.text_system
       bundled = Zaniah::TextSystem::FontDB.new(paths: []).find
       Zaniah::TextSystem::Renderer.new(font: bundled, font_db: Zaniah::TextSystem::FontDB.new)
     end
-
-    private_class_method :category_colors, :category_offset, :element_bytes
 
     def self.encode(width, height, pixels)
       raw = (0...height).map { |y| "\0".b + pixels.slice(y * width, width).join }.join
@@ -314,17 +277,26 @@ module Auva
       return component_gallery(theme) if category == :components
       return typography_preview(theme) if category == :typography
       return token_preview(theme, category) unless category == :colors
-      colors = Png.send(:category_colors, theme, category)
       title = Zaniah::Text.new("Auva · #{category}", size: 26, color: theme.colors.text)
-      root = Zaniah::Div.new.flex_col.p(32).gap(12).bg(theme.colors.background).child(title)
-      colors.each_with_index do |color, index|
-        swatch = Zaniah::Div.new.w(36).h(36).bg(color)
-        root = root.child(Zaniah::Div.new.flex_row.gap(12).items_center.child(swatch).child(
-          Zaniah::Text.new("#{category}[#{index}]", size: 16, color: theme.colors.text)
-        ))
-      end
-      root
+      swatches = theme.colors.members.map { |name| color_swatch(name, theme.colors.public_send(name), theme) }
+      rows = swatches.each_slice(4).map { |row| Zaniah::Div.new.flex_row.gap(16).children(row) }
+      Zaniah::Div.new.flex_col.p(32).gap(20).bg(theme.colors.background).child(title).children(rows)
     end
+
+    def self.color_swatch(name, color, theme)
+      sample = Zaniah::Div.new.w(44).h(44).rounded(6).bg(color).border(1).border_color(theme.colors.border)
+      Zaniah::Div.new.w(172).flex_row.gap(10).items_center.child(sample).child(
+        Zaniah::Div.new.flex_col.child(Zaniah::Text.new(name.to_s, size: 13, color: theme.colors.text))
+          .child(Zaniah::Text.new(hex(color), size: 12, color: theme.colors.text_muted))
+      )
+    end
+
+    def self.hex(color)
+      channels = color.to_a.map { |channel| (channel.clamp(0, 1) * 255).round }
+      channels.pop if channels.last == 255
+      channels.map { |channel| format("%02x", channel) }.join.prepend("#")
+    end
+    private_class_method :color_swatch, :hex
 
     def self.typography_preview(theme)
       sizes = %i[xs sm md lg xl] + ["2xl"]

@@ -117,7 +117,8 @@ The directory contains `colors.png`, `typography.png`, `spacing.png`,
 | `--check` | Print contrast ratios |
 | `--strict` | Exit with failure when WCAG AA is not met |
 | `--export DIR` | Write deterministic PNG sheets |
-| `--watch` | Watch a token file outside the native preview |
+| `--category NAME` | Preview or export a single category, such as `typography` |
+| `--watch` | Repeat the check and export after each change to the token file |
 | `--no-watch` | Disable watching |
 
 ## Ruby API

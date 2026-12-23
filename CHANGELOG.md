@@ -5,6 +5,12 @@
 - Reject malformed JSONC instead of silently loading the part that could be recovered.
 - Report the source line of an unknown `extends` value.
 - Reject non-finite numbers, unknown easing names, nonpositive typography numbers, and negative shadow blur or spread at load time instead of failing while rendering.
+- Composite transparent colors before measuring contrast.
+- Draw the titles, labels, and samples that exported PNG sheets were missing.
+- Add `--category` to preview or export one category.
+- Repeat the contrast check and export on each change under `--watch`, print load errors, and stop cleanly on Ctrl+C.
+- Report missing arguments and unreadable or unwritable paths without a backtrace, and honor `--no-watch` in the native preview.
+- Keep watching by modification time when native file watching is unavailable.
 
 ## 0.2.0 — 2026-09-25
 

@@ -75,10 +75,15 @@ This writes `theme-sheets/dark/colors.png`,
 `theme-sheets/light/colors.png`, and the other sheets under their respective
 theme directories.
 
-## Preview another category with Ruby
+## Preview another category
 
-The CLI has no category-selection option. Save this as `preview.rb` to open
-the component gallery:
+Choose the category that the native window opens with:
+
+```sh
+auva tokens.jsonc --category components
+```
+
+Or open it from Ruby. Save this as `preview.rb`:
 
 ```ruby
 require "auva"
@@ -128,12 +133,10 @@ For watching outside the native window:
 auva tokens.jsonc --check --watch
 ```
 
-The initial check runs once, then Auva waits for file changes and prints
-`auva: updated` after valid reloads. Watching does not repeat contrast checks
-or regenerate exports. Stop it with Ctrl+C and rerun the check or export
-command after editing.
+After each valid save, Auva prints `auva: updated` and repeats the requested
+check and export. An invalid save prints its error and keeps the previous
+results. Press Ctrl+C to stop.
 
-In the current CLI, `--no-watch` disables this explicit `--watch` loop;
-the native file preview still watches automatically.
+`--no-watch` disables this loop and the native preview's automatic reload.
 
 Next: [Contrast checks](contrast.md).

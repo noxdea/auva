@@ -228,10 +228,10 @@ module Auva
       encode(width, height, pixels)
     end
 
-    def self.write_sheets(theme, directory)
+    def self.write_sheets(theme, directory, categories: Preview::CATEGORIES)
       FileUtils.mkdir_p(directory)
-      %w[colors typography spacing radii shadows motion buttons components].each do |category|
-        write(theme, File.join(directory, "#{category}.png"), category: category.to_sym)
+      categories.each do |category|
+        write(theme, File.join(directory, "#{category}.png"), category: category)
       end
     end
 
@@ -476,7 +476,7 @@ module Auva
     end
 
     def poll
-      events = @watch.poll(timeout: 0)
+      events = @watch ? @watch.poll(timeout: 0) : []
       changed = events.any? { |event| File.expand_path(event.path) == File.expand_path(@path) }
       changed ||= File.file?(@path) && File.mtime(@path) != @last
       return false unless changed
@@ -492,58 +492,76 @@ module Auva
 
   class CLI
     def self.run(argv, out: $stdout, err: $stderr)
-      options = {check: false, strict: false, export: nil, builtin: nil, themes: nil, no_watch: false, watch: false}
+      options = {check: false, strict: false, export: nil, category: nil, builtin: nil, themes: nil, no_watch: false, watch: false}
       parser = OptionParser.new do |opts|
         opts.banner = "Usage: auva [TOKENS.jsonc] [options]"
         opts.on("--builtin NAME", "use dark, light, or high_contrast") { |v| options[:builtin] = v }
         opts.on("--check", "check WCAG contrast") { options[:check] = true }
         opts.on("--strict", "fail when AA is not met") { options[:strict] = true }
-        opts.on("--export DIR", "write a deterministic palette PNG") { |v| options[:export] = v }
+        opts.on("--export DIR", "write deterministic PNG sheets") { |v| options[:export] = v }
+        opts.on("--category NAME", Preview::CATEGORIES, "preview or export one category: #{Preview::CATEGORIES.join(", ")}") { |v| options[:category] = v }
         opts.on("--themes NAMES", "comma-separated built-in themes") { |v| options[:themes] = v.split(",").map(&:strip) }
         opts.on("--no-watch", "disable file watching") { options[:no_watch] = true }
-        opts.on("--watch", "watch token files until interrupted") { options[:watch] = true }
+        opts.on("--watch", "repeat the check and export when the token file changes") { options[:watch] = true }
       end
       parser.parse!(argv)
       names = options[:themes] || [options[:builtin] || "file"]
-      source_path = argv.first
-      themes = names.map { |name| name == "file" ? Auva.load(argv.fetch(0)) : Auva.builtin(name) }
-      failures = themes.each_with_index.sum do |theme, index|
-        results = Auva.contrast(theme)
-        if options[:check] || options[:strict]
-          results.each { |result| out.puts "#{result.pair}: #{format("%.2f", result.ratio)}:1 #{result.aaa ? "AAA" : result.aa ? "AA" : "FAIL"}" }
-        end
-        if options[:export]
-          destination = themes.length == 1 ? options[:export] : File.join(options[:export], names[index])
-          Png.write_sheets(theme, destination)
-        end
-        results.count { |result| !result.aa }
-      end
+      source_path = argv.first unless options[:builtin] || options[:themes]
+      raise Error, "--themes needs at least one theme name" if names.empty?
+      raise Error, "expected a token file, --builtin NAME, or --themes NAMES" if names.include?("file") && argv.empty?
+      themes = names.map { |name| name == "file" ? Auva.load(argv.first) : Auva.builtin(name) }
+      failures = report(names, themes, options, out)
       if !options[:export] && !options[:check] && !options[:strict] && out.tty? && defined?(Zaniah::Platform)
-        watcher = source_path && !options[:builtin] && !options[:themes] ? Watcher.new(source_path) : nil
+        watcher = source_path && !options[:no_watch] ? Watcher.new(source_path, theme: themes.first) : nil
         theme_tabs = options[:themes] ? names.zip(themes) : nil
         begin
-          Preview.show(themes.first, watcher: watcher, title: "Auva · #{names.first}", themes: theme_tabs)
+          Preview.show(themes.first, category: options[:category] || :colors, watcher: watcher, title: "Auva · #{names.first}", themes: theme_tabs)
         rescue StandardError => error
           err.puts "auva: preview unavailable: #{error.message}"
           out.puts "auva: loaded #{themes.length} theme(s)"
         end
         return 0
       end
-      if options[:watch] && !options[:no_watch] && source_path && !options[:builtin] && !options[:themes]
-        watcher = Watcher.new(source_path)
-        out.puts "auva: watching #{source_path}"
-        loop do
-          sleep 0.1
-          if watcher.poll
-            out.puts watcher.error ? "auva: #{watcher.error.message}" : "auva: updated"
-          end
-        end
-      end
+      watch(source_path, themes.first, names, options, out, err) if options[:watch] && !options[:no_watch] && source_path
       out.puts "auva: loaded #{themes.length} theme(s)" unless options[:check] || options[:strict] || options[:export]
       options[:strict] && failures.positive? ? 1 : 0
-    rescue OptionParser::ParseError, KeyError, Error => error
+    rescue OptionParser::ParseError, SystemCallError, ArgumentError, Zaniah::Error, Error => error
       err.puts "auva: #{error.message}"
       1
     end
+
+    def self.report(names, themes, options, out)
+      themes.each_with_index.sum do |theme, index|
+        results = Auva.contrast(theme)
+        if options[:check] || options[:strict]
+          results.each { |result| out.puts "#{result.pair}: #{format("%.2f", result.ratio)}:1 #{result.aaa ? "AAA" : result.aa ? "AA" : "FAIL"}" }
+        end
+        if options[:export]
+          destination = themes.length == 1 ? options[:export] : File.join(options[:export], names[index])
+          Png.write_sheets(theme, destination, categories: options[:category] ? [options[:category]] : Preview::CATEGORIES)
+        end
+        results.count { |result| !result.aa }
+      end
+    end
+
+    def self.watch(path, theme, names, options, out, err)
+      watcher = Watcher.new(path, theme: theme)
+      reported = watcher.error&.message
+      out.puts "auva: watching #{path}"
+      loop do
+        sleep 0.1
+        if watcher.poll
+          reported = nil
+          out.puts "auva: updated"
+          report(names, [watcher.theme], options, out)
+        elsif watcher.error && watcher.error.message != reported
+          reported = watcher.error.message
+          err.puts "auva: #{reported}"
+        end
+      end
+    rescue Interrupt
+      out.puts "auva: stopped"
+    end
+    private_class_method :report, :watch
   end
 end

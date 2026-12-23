@@ -117,10 +117,68 @@ RSpec.describe Auva do
     expect(title.uniq.length).to be > 1
   end
 
+  it "exports only the requested category" do
+    directory = Dir.mktmpdir("auva")
+    expect(Auva::CLI.run(["--builtin", "dark", "--category", "spacing", "--export", directory])).to eq(0)
+    expect(Dir.children(directory)).to eq(["spacing.png"])
+    expect(Auva::CLI.run(["--builtin", "dark", "--category", "nope"], err: StringIO.new)).to eq(1)
+  ensure
+    FileUtils.remove_entry(directory) if directory
+  end
+
+  it "reports unusable arguments without a backtrace" do
+    directory = Dir.mktmpdir("auva")
+    file = File.join(directory, "file")
+    File.write(file, "")
+    [[], [directory], ["--themes", ","], ["--builtin", "dark", "--category", "colors", "--export", File.join(file, "sheets")]].each do |argv|
+      err = StringIO.new
+      expect(Auva::CLI.run(argv, out: StringIO.new, err: err)).to eq(1)
+      expect(err.string).to start_with("auva: ")
+    end
+  ensure
+    FileUtils.remove_entry(directory) if directory
+  end
+
   def wait_until
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 20
     sleep 0.05 until yield || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
     expect(yield).to be_truthy
+  end
+
+  it "keeps watching by modification time when native watching is unavailable" do
+    allow(Zaniah::Platform).to receive(:watch).and_raise(Zaniah::Error, "no watcher")
+    directory = Dir.mktmpdir("auva")
+    path = File.join(directory, "tokens.jsonc")
+    File.write(path, '{"extends":"light"}')
+    watcher = Auva::Watcher.new(path)
+    File.write(path, '{"extends":"dark"}')
+    File.utime(Time.now + 10, Time.now + 10, path)
+    expect(watcher.poll).to be(true)
+    expect(watcher.theme).to eq(Zaniah::Theme.dark)
+  ensure
+    FileUtils.remove_entry(directory) if directory
+  end
+
+  it "repeats the check and reports errors while watching" do
+    directory = Dir.mktmpdir("auva")
+    path = File.join(directory, "tokens.jsonc")
+    File.write(path, '{"extends":"light"}')
+    out, err, status = StringIO.new, StringIO.new, nil
+    thread = Thread.new { status = Auva::CLI.run([path, "--check", "--watch"], out: out, err: err) }
+    wait_until { out.string.include?("watching") }
+    File.write(path, "{")
+    File.utime(Time.now + 10, Time.now + 10, path)
+    wait_until { err.string.include?("Expected") }
+    File.write(path, '{"extends":"light","colors":{"text":"#fff"}}')
+    File.utime(Time.now + 20, Time.now + 20, path)
+    wait_until { out.string.include?("text / background: 1.05:1 FAIL") }
+    thread.raise(Interrupt)
+    thread.join
+    expect(status).to eq(0)
+    expect(out.string).to end_with("auva: stopped\n")
+  ensure
+    thread&.kill&.join
+    FileUtils.remove_entry(directory) if directory
   end
 
   it "writes deterministic category sheets" do

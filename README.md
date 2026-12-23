@@ -35,6 +35,8 @@ Zaniah's own theme members, reports source locations, and checks WCAG contrast.
 
 - **JSONC tokens** — comments and trailing commas are accepted.
 - **Built-in inheritance** — extend `dark`, `light`, or `high_contrast`.
+- **References** — reuse values with `"{palette.blue}"`.
+- **W3C design tokens** — read `$value` tokens exported by design tools.
 - **Strict validation** — unknown categories, tokens, and values fail with a source line and path.
 - **WCAG checks** — report AA and AAA contrast for essential color pairs, compositing transparent colors.
 - **Native preview** — inspect colors, typography, spacing, radii, shadows, motion, buttons, and components.
@@ -94,6 +96,16 @@ auva tokens.jsonc --check --strict
 | `radii` | Named border radii |
 | `shadows` | Named shadows with validated members |
 | `motion` | Durations, easing values, and reduced-motion preference |
+
+Any other group can hold values to refer to, in plain or W3C design token form:
+
+```jsonc
+{
+  "palette": { "blue": { "$type": "color", "$value": "#245b9b" } },
+  "colors": { "accent": "{palette.blue}" },
+  "spacing": { "4": "1.25rem" }
+}
+```
 
 Unspecified values remain inherited from the selected base theme.
 `syntax` requires a Zaniah theme with `Theme::Syntax` support; token files

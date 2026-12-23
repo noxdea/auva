@@ -5,6 +5,8 @@
 - Reject malformed JSONC instead of silently loading the part that could be recovered.
 - Report the source line of an unknown `extends` value.
 - Reject non-finite numbers, unknown easing names, nonpositive typography numbers, and negative shadow blur or spread at load time instead of failing while rendering.
+- Read W3C Design Tokens (DTCG) files, and refer to other tokens with `{palette.blue}`. Groups outside the theme categories can hold a palette.
+- Accept `px`, `rem`, `ms`, and `s` units.
 - Label each color with its name and value in the preview and the exported `colors.png`.
 - Composite transparent colors before measuring contrast.
 - Draw the titles, labels, and samples that exported PNG sheets were missing.

@@ -7,6 +7,7 @@ require "kochab"
 require "zaniah"
 require "zaniah/ui"
 require_relative "auva/version"
+require_relative "auva/token_resolver"
 
 module Auva
   class Error < StandardError
@@ -71,8 +72,8 @@ module Auva
     EASINGS = %i[linear ease_in ease_out ease_in_out].freeze
 
     def initialize(tokens, document)
-      @tokens = tokens
       @document = document
+      @tokens = TokenResolver.new(tokens) { |message, path| raise_token(message, path) }.call
       validate_top_level
       @base = Auva.builtin(tokens["extends"] || "dark")
     end

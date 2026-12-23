@@ -27,6 +27,56 @@ Only the supplied tokens change. `extends: "none"` is accepted, but currently
 also starts from the dark theme; it does not create an empty theme. Inheritance
 selects a built-in theme, not another token file.
 
+## Refer to other tokens
+
+Write `{group.name}` to use the value of another token. Groups outside the
+theme categories hold values to refer to, such as a palette:
+
+```jsonc
+{
+  "extends": "light",
+  "palette": { "blue": "#245b9b", "ink": "#1c2333" },
+  "colors": {
+    "accent": "{palette.blue}",
+    "border_focus": "{colors.accent}",
+    "text": "{palette.ink}"
+  }
+}
+```
+
+A reference to a missing token, or one that leads back to itself, fails loading.
+So does a group that is neither a category nor referred to, unless it holds
+W3C tokens.
+
+## Use W3C design tokens
+
+Auva reads the [Design Tokens Format](https://www.designtokens.org/) that
+design tools export. Keep the exported groups, and map them to the theme:
+
+```jsonc
+{
+  "palette": {
+    "$type": "color",
+    "blue": { "$value": { "colorSpace": "srgb", "components": [0.14, 0.36, 0.61] } }
+  },
+  "gap": { "$type": "dimension", "$value": { "value": 1.25, "unit": "rem" } },
+  "colors": { "accent": "{palette.blue}" },
+  "spacing": { "4": "{gap}" }
+}
+```
+
+| W3C type | Accepted value |
+| --- | --- |
+| Color | A hex string, an `srgb` color, or any color space with a `hex` fallback |
+| Dimension | `{"value": 8, "unit": "px"}` or `"8px"`; `1rem` is 16 |
+| Duration | `{"value": 200, "unit": "ms"}` or `"0.2s"` |
+| Cubic Bézier | The CSS curves of `linear`, `ease_in`, `ease_out`, and `ease_in_out` |
+| Font family | A string, or a list whose first entry is used |
+| Shadow | One shadow with `color`, `offsetX`, `offsetY`, `blur`, `spread`, and `inset` |
+
+Auva ignores `$type`, `$description`, `$extensions`, and other `$` members. It
+does not follow `$ref` or `$extends`.
+
 ## Colors and syntax
 
 Use hex colors in the forms `#RGB`, `#RGBA`, `#RRGGBB`, or `#RRGGBBAA`.

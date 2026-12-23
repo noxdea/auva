@@ -58,6 +58,70 @@ RSpec.describe Auva do
     file&.unlink
   end
 
+  def load_tokens(source)
+    Tempfile.create(["tokens", ".jsonc"]) do |file|
+      file.binmode
+      file.write(source)
+      file.close
+      Auva.load(file.path)
+    end
+  end
+
+  it "resolves references and W3C design token values" do
+    theme = load_tokens(<<~JSONC)
+      {
+        "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+        "palette": {
+          "$type": "color",
+          "blue": { "$value": { "colorSpace": "srgb", "components": [0, "none", 1], "alpha": 0.5 } },
+          "wide": { "$value": { "colorSpace": "oklch", "components": [0.6, 0.2, 250], "hex": "#123456" } }
+        },
+        "gap": { "$value": { "value": 1.25, "unit": "rem" }, "$description": "Page gutter" },
+        "plain": { "gray": "#808080" },
+        "colors": {
+          "$type": "color",
+          "accent": { "$value": "{palette.blue}" },
+          "border_focus": "{colors.accent}",
+          "info": "{palette.wide}",
+          "text_muted": "{plain.gray}"
+        },
+        "typography": {
+          "font_sans": { "$type": "fontFamily", "$value": ["Inter", "sans-serif"] },
+          "size_md": { "$value": "15px" }
+        },
+        "spacing": { "4": "{gap}" },
+        "shadows": { "md": { "$value": { "color": "{palette.wide}", "offsetX": "0px", "offsetY": { "value": 4, "unit": "px" }, "blur": "12px" } } },
+        "motion": {
+          "duration_base": { "$value": { "value": 250, "unit": "ms" } },
+          "easing_standard": { "$type": "cubicBezier", "$value": [0.42, 0, 1, 1] }
+        }
+      }
+    JSONC
+    expect(theme.colors.accent).to eq(Zaniah::Color.new(0.0, 0.0, 1.0, 0.5))
+    expect(theme.colors.border_focus).to eq(theme.colors.accent)
+    expect(theme.colors.info).to eq(Zaniah::Color.parse("#123456"))
+    expect(theme.colors.text_muted).to eq(Zaniah::Color.parse("#808080"))
+    expect(theme.typography).to have_attributes(font_sans: "Inter", size_md: 15)
+    expect(theme.spacing[4]).to eq(20)
+    expect(theme.shadows[:md]).to have_attributes(x: 0, y: 4, blur: 12, color: Zaniah::Color.parse("#123456"))
+    expect(theme.motion).to have_attributes(duration_base: 0.25, easing_standard: :ease_in)
+  end
+
+  it "locates references and values that it cannot resolve" do
+    chain = (0..150).map { |index| %("c#{index}": {"$value": "{c#{index + 1}}"}) }.join(",")
+    {
+      %({\n"colors": {"text": "{palette.ink}"}}) => /unknown reference \{palette\.ink\} \(line 2: colors\.text\)/,
+      %({"a": {"$value": "{b}"}, "b": {"$value": "{a}"}, "colors": {"text": "{a}"}}) => /circular reference \{a\}/,
+      %({#{chain}, "colors": {"text": "{c0}"}}) => /more than 100 nested references/,
+      %({"spacing": {"4": "20ms"}}) => /number with the unit px or rem/,
+      %({"motion": {"easing_standard": [0.1, 0.2, 0.3, 0.4]}}) => /easing must match/,
+      %({"shadows": {"md": [{"y": 1}, {"y": 2}]}}) => /one shadow per token/,
+      %({"colors": {"text": {"$value": {"colorSpace": "oklch", "components": [1, 0, 0]}}}}) => /hex fallback/,
+      %({"colours": {"text": "#fff"}}) => /unknown token category: colours/,
+      %({"colors": {"text": {"$value": {"nested": "#fff"}}}}) => /invalid color/
+    }.each { |source, message| expect { load_tokens(source) }.to raise_error(Auva::Error, message) }
+  end
+
   it "reports unknown keys with a source line" do
     file = Tempfile.new(["tokens", ".jsonc"])
     file.write("{\n  \"colors\": { \"typo\": \"#fff\" }\n}\n")

@@ -258,6 +258,7 @@ module Auva
       app = Zaniah::App.new
       window = app.open_window(backend: :headless, width: width, height: height)
       app.global(:theme, preview_theme)
+      window.text_system = text_system
       window.draw { Preview.element(preview_theme, category: category) }
       window.tick
       Zaniah::PNG.encode(window.device.width.to_i, window.device.height.to_i, window.device.pixels)
@@ -265,7 +266,14 @@ module Auva
       window&.close
     end
 
-    private_class_method :category_colors, :category_offset, :element_bytes
+    # The bundled font keeps Latin text identical across machines; installed fonts
+    # only supply the characters it lacks.
+    def self.text_system
+      bundled = Zaniah::TextSystem::FontDB.new(paths: []).find
+      Zaniah::TextSystem::Renderer.new(font: bundled, font_db: Zaniah::TextSystem::FontDB.new)
+    end
+
+    private_class_method :category_colors, :category_offset, :element_bytes, :text_system
 
     def self.encode(width, height, pixels)
       raw = (0...height).map { |y| "\0".b + pixels.slice(y * width, width).join }.join

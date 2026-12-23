@@ -51,6 +51,16 @@ Auva creates the directory and writes these eight 800 × 480 PNG files:
 | `buttons.png` | Primary, secondary, danger, and disabled buttons |
 | `components.png` | The visible portion of a scrollable component gallery |
 
+Text uses Zaniah's bundled font, so Latin labels are the same on every machine.
+Characters that font lacks, such as the Japanese typography sample, come from an
+installed font and are omitted when none covers them.
+
+Export a single sheet with `--category`:
+
+```sh
+auva tokens.jsonc --export theme-sheets --category typography
+```
+
 The files are static previews. Motion is disabled for rendering, and a sheet
 shows only the content that fits its viewport; it is not a capture of an
 entire scrollable view. Exporting again overwrites the same filenames.

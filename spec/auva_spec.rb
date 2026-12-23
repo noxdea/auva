@@ -111,6 +111,12 @@ RSpec.describe Auva do
     expect(results[2].ratio).to eq(1.0)
   end
 
+  it "draws the sheet title and labels" do
+    width, _height, pixels = Zaniah::PNG.decode(Auva::Preview.render(Zaniah::Theme.dark, category: :spacing, width: 320, height: 90))
+    title = (32...60).flat_map { |y| (32...200).map { |x| pixels.byteslice((y * width + x) * 4, 4) } }
+    expect(title.uniq.length).to be > 1
+  end
+
   def wait_until
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 20
     sleep 0.05 until yield || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline

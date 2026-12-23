@@ -36,7 +36,7 @@ Zaniah's own theme members, reports source locations, and checks WCAG contrast.
 - **JSONC tokens** — comments and trailing commas are accepted.
 - **Built-in inheritance** — extend `dark`, `light`, or `high_contrast`.
 - **Strict validation** — unknown categories, tokens, and values fail with a source line and path.
-- **WCAG checks** — report AA and AAA contrast for essential color pairs.
+- **WCAG checks** — report AA and AAA contrast for essential color pairs, compositing transparent colors.
 - **Native preview** — inspect colors, typography, spacing, radii, shadows, motion, buttons, and components.
 - **Live reload** — update the preview as a token file changes.
 - **Deterministic sheets** — export all eight preview categories as PNG files.

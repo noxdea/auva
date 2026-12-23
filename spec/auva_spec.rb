@@ -102,6 +102,21 @@ RSpec.describe Auva do
     expect(Zaniah::Color.parse("#000").contrast_ratio(Zaniah::Color.parse("#fff"))).to eq(21.0)
   end
 
+  it "composites transparent colors before measuring contrast" do
+    theme = load_source('{"extends":"light","colors":{"background":"#fff","text":"#00000080","surface":"#00000000"}}')
+    results = Auva.contrast(theme, pairs: [%w[text background], %w[text surface], %w[background background]])
+    grey = Zaniah::Color.new(127 / 255.0, 127 / 255.0, 127 / 255.0, 1.0)
+    expect(results[0].ratio).to be_within(0.001).of(grey.contrast_ratio("#fff"))
+    expect(results[1].ratio).to be_within(0.001).of(results[0].ratio)
+    expect(results[2].ratio).to eq(1.0)
+  end
+
+  def wait_until
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 20
+    sleep 0.05 until yield || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    expect(yield).to be_truthy
+  end
+
   it "writes deterministic category sheets" do
     directory = Dir.mktmpdir("auva")
     expect(Auva::CLI.run(["--builtin", "dark", "--export", File.join(directory, "nested")])).to eq(0)

@@ -100,11 +100,9 @@ Auva.contrast(theme, pairs: [["text", "surface_pressed"]])
 
 ## Transparent colors
 
-The contrast calculation uses each color's RGB channels and ignores alpha.
-It does not composite transparent foregrounds or backgrounds over another
-surface. For example, opaque `#000000` and transparent `#00000000` produce
-the same reported ratio against white.
+Auva composites transparent colors before it measures contrast: the pair's
+background over the theme's `background` color, then the foreground over the
+result. For example, `#00000080` text on white is measured as mid-gray text.
 
-Use opaque colors for these checks, or first calculate the final displayed
-colors for the actual background. Inspect transparent overlays in the
-[preview](preview.md) as well.
+A color that your application draws over another surface can look different.
+Inspect transparent overlays in the [preview](preview.md) as well.

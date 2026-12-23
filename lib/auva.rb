@@ -56,13 +56,16 @@ module Auva
 
   def contrast(theme, pairs: PAIRS)
     pairs.map do |foreground, background|
-      fg = theme.colors.public_send(foreground)
-      bg = theme.colors.public_send(background)
+      bg = composite(theme.colors.public_send(background), theme.colors.background)
+      fg = composite(theme.colors.public_send(foreground), bg)
       ratio = fg.contrast_ratio(bg)
       Contrast.new(pair: "#{foreground} / #{background}", ratio: ratio,
         aa: ratio >= 4.5, aaa: ratio >= 7.0)
     end
   end
+
+  def composite(color, backdrop) = color.a >= 1 ? color : backdrop.mix(color, color.a).with_alpha(1)
+  private_class_method :composite
 
   class ThemeBuilder
     EASINGS = %i[linear ease_in ease_out ease_in_out].freeze

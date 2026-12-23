@@ -228,6 +228,17 @@ RSpec.describe Auva do
     expect(output.string).to include("loaded 1 theme")
   end
 
+  it "draws text in the preview window" do
+    shown = nil
+    allow_any_instance_of(Zaniah::Platform::Headless::Window).to receive(:run) do |window|
+      window.tick
+      shown = window.text_runs.map { |run| run[2] }
+      expect(window.text_system).to respond_to(:paint_line)
+    end
+    Auva::Preview.show(Zaniah::Theme.dark, category: :colors, backend: :headless)
+    expect(shown).to include(a_string_including("colors"))
+  end
+
   it "builds switchable theme tabs for the preview" do
     tabs = Auva::Preview.send(:build_theme_tabs, [["dark", Zaniah::Theme.dark], ["light", Zaniah::Theme.light]], :colors)
     expect(tabs).to be_a(Zaniah::UI::Tabs)

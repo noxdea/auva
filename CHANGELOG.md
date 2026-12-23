@@ -11,6 +11,7 @@
 - Repeat the contrast check and export on each change under `--watch`, print load errors, and stop cleanly on Ctrl+C.
 - Report missing arguments and unreadable or unwritable paths without a backtrace, and honor `--no-watch` in the native preview.
 - Keep watching by modification time when native file watching is unavailable.
+- Draw text in the native preview window, which showed only shapes.
 
 ## 0.2.0 — 2026-09-25
 

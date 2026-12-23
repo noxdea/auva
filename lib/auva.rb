@@ -273,7 +273,7 @@ module Auva
       Zaniah::TextSystem::Renderer.new(font: bundled, font_db: Zaniah::TextSystem::FontDB.new)
     end
 
-    private_class_method :category_colors, :category_offset, :element_bytes, :text_system
+    private_class_method :category_colors, :category_offset, :element_bytes
 
     def self.encode(width, height, pixels)
       raw = (0...height).map { |y| "\0".b + pixels.slice(y * width, width).join }.join
@@ -430,6 +430,7 @@ module Auva
       selected = backend == :auto ? (RUBY_PLATFORM.include?("darwin") ? :mac : RUBY_PLATFORM.match?(/mswin|mingw/) ? :windows : :linux) : backend
       app = Zaniah::App.new
       window = app.open_window(backend: selected, width: 800, height: 600, title: title)
+      window.text_system = Png.text_system
       current = theme
       app.global(:theme, current)
       tabs = build_theme_tabs(themes, category) do |index|

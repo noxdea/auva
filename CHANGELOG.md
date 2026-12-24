@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — 2026-12-24
 
 - Reject malformed JSONC instead of silently loading the part that could be recovered.
 - Report the source line of an unknown `extends` value.

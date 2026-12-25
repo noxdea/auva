@@ -67,12 +67,15 @@ design tools export. Keep the exported groups, and map them to the theme:
 
 | W3C type | Accepted value |
 | --- | --- |
-| Color | A hex string, an `srgb` color, or any color space with a `hex` fallback |
+| Color | A hex string, or a color in any W3C color space, such as `oklch` or `display-p3` |
 | Dimension | `{"value": 8, "unit": "px"}` or `"8px"`; `1rem` is 16 |
 | Duration | `{"value": 200, "unit": "ms"}` or `"0.2s"` |
 | Cubic Bézier | The CSS curves of `linear`, `ease_in`, `ease_out`, and `ease_in_out` |
 | Font family | A string, or a list whose first entry is used |
 | Shadow | One shadow with `color`, `offsetX`, `offsetY`, `blur`, `spread`, and `inset` |
+
+Colors outside `srgb` use their `hex` fallback when they have one. Otherwise Auva
+converts them to sRGB as CSS does, and clips what sRGB cannot show.
 
 Auva ignores `$type`, `$description`, `$extensions`, and other `$` members. It
 does not follow `$ref` or `$extends`.

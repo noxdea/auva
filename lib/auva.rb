@@ -7,6 +7,7 @@ require "kochab"
 require "zaniah"
 require "zaniah/ui"
 require_relative "auva/version"
+require_relative "auva/color_space"
 require_relative "auva/token_resolver"
 
 module Auva

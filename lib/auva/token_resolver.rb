@@ -95,15 +95,19 @@ module Auva
     end
 
     def color(value, path)
+      name, alpha = value["colorSpace"], value.fetch("alpha", 1)
+      fail_at("expected an alpha from 0 to 1", path) unless alpha.is_a?(Numeric) && alpha.between?(0, 1)
+      # The author's own fallback shows a color that sRGB may not have.
+      return Zaniah::Color.parse(value["hex"]).with_alpha(alpha) if name != "srgb" && value["hex"].is_a?(String)
+
       components = Array(value["components"]).map { |component| component == "none" ? 0 : component }
-      channels = [*components, value.fetch("alpha", 1)]
-      if value["colorSpace"] == "srgb" && channels.length == 4 && channels.all? { |channel| channel.is_a?(Numeric) && channel.between?(0, 1) }
-        Zaniah::Color.new(*channels.map(&:to_f))
-      elsif value["hex"].is_a?(String) && channels.last.is_a?(Numeric) && channels.last.between?(0, 1)
-        Zaniah::Color.parse(value["hex"]).with_alpha(channels.last)
-      else
-        fail_at("expected an srgb color with three components from 0 to 1, or a hex fallback", path)
-      end
+      valid = components.length == 3 && components.all? { |component| component.is_a?(Numeric) && component.abs <= 1000 }
+      valid &&= components.all? { |component| component.between?(0, 1) } if name == "srgb"
+      channels = ColorSpace.to_srgb(name, components) if valid
+      return Zaniah::Color.new(*channels, alpha.to_f) if channels
+      return Zaniah::Color.parse(value["hex"]).with_alpha(alpha) if value["hex"].is_a?(String)
+
+      fail_at("expected three components of a W3C color space, or a hex fallback", path)
     rescue ArgumentError
       fail_at("invalid color", path)
     end

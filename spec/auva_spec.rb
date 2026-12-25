@@ -107,6 +107,23 @@ RSpec.describe Auva do
     expect(theme.motion).to have_attributes(duration_base: 0.25, easing_standard: :ease_in)
   end
 
+  # Greens of the Web Platform Tests for CSS Color 4, and of ITU-R BT.2087 for rec2020.
+  it "converts every W3C color space to sRGB" do
+    {
+      "srgb-linear" => [0, 0.21586, 0], "hsl" => [120, 100, 25.1], "hwb" => [120, 0, 49.8],
+      "lab" => [46.2775, -47.5621, 48.5837], "lch" => [46.2775, 67.9892, 134.3912],
+      "oklab" => [0.51975, -0.1403, 0.10768], "oklch" => [0.51975, 0.17686, 142.495],
+      "display-p3" => [0.21604, 0.49418, 0.13151], "a98-rgb" => [0.281363, 0.498012, 0.116746],
+      "prophoto-rgb" => [0.230479, 0.395789, 0.129968], "rec2020" => [0.332322, 0.509792, 0.191779],
+      "xyz-d50" => [0.08312, 0.154746, 0.020961], "xyz-d65" => [0.07719, 0.15438, 0.02573]
+    }.each do |space, components|
+      color = load_tokens(JSON.generate(colors: {text: {"$value" => {colorSpace: space, components: components}}})).colors.text
+      expect(color.to_a.map { |channel| (channel * 255).round }).to eq([0, 128, 0, 255]), space
+    end
+    wide = load_tokens(%({"colors": {"text": {"$value": {"colorSpace": "display-p3", "components": [1, 0, 0]}}}})).colors.text
+    expect(wide.to_a).to eq([1.0, 0.0, 0.0, 1.0])
+  end
+
   it "locates references and values that it cannot resolve" do
     chain = (0..150).map { |index| %("c#{index}": {"$value": "{c#{index + 1}}"}) }.join(",")
     {
@@ -116,7 +133,9 @@ RSpec.describe Auva do
       %({"spacing": {"4": "20ms"}}) => /number with the unit px or rem/,
       %({"motion": {"easing_standard": [0.1, 0.2, 0.3, 0.4]}}) => /easing must match/,
       %({"shadows": {"md": [{"y": 1}, {"y": 2}]}}) => /one shadow per token/,
-      %({"colors": {"text": {"$value": {"colorSpace": "oklch", "components": [1, 0, 0]}}}}) => /hex fallback/,
+      %({"colors": {"text": {"$value": {"colorSpace": "oklch", "components": [1, 0]}}}}) => /three components/,
+      %({"colors": {"text": {"$value": {"colorSpace": "cmyk", "components": [1, 0, 0]}}}}) => /hex fallback/,
+      %({"colors": {"text": {"$value": {"colorSpace": "srgb", "components": [1, 0, 0], "alpha": 2}}}}) => /alpha from 0 to 1/,
       %({"colours": {"text": "#fff"}}) => /unknown token category: colours/,
       %({"colors": {"text": {"$value": {"nested": "#fff"}}}}) => /invalid color/
     }.each { |source, message| expect { load_tokens(source) }.to raise_error(Auva::Error, message) }

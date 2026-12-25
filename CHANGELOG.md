@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Read colors in every W3C color space, such as `oklch`, `lab`, `hsl`, and `display-p3`. They needed a `hex` fallback before.
+
 ## 0.2.1 — 2026-12-24
 
 - Reject malformed JSONC instead of silently loading the part that could be recovered.

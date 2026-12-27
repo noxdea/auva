@@ -26,7 +26,11 @@ module Auva
     %w[text background], %w[text_muted background], %w[text surface],
     %w[accent_text accent], %w[text_inverse accent], %w[text surface_hover]
   ].freeze
-  Contrast = Data.define(:pair, :ratio, :aa, :aaa)
+  AA = 4.5
+  # suggestion is a hex color that passes AA in place of the first of a pair that fails.
+  Contrast = Data.define(:pair, :ratio, :aa, :aaa, :suggestion) do
+    def initialize(suggestion: nil, **values) = super
+  end
 
   module_function
 
@@ -62,9 +66,24 @@ module Auva
       fg = composite(theme.colors.public_send(foreground), bg)
       ratio = fg.contrast_ratio(bg)
       Contrast.new(pair: "#{foreground} / #{background}", ratio: ratio,
-        aa: ratio >= 4.5, aaa: ratio >= 7.0)
+        aa: ratio >= AA, aaa: ratio >= 7.0, suggestion: (readable(fg, bg) if ratio < AA))
     end
   end
+
+  # The nearest mix of the color with black or white that passes AA. Mixing in OKLab keeps the hue.
+  def readable(color, background)
+    lab = ColorSpace.srgb_to_oklab([color.r, color.g, color.b])
+    (1..200).each do |step|
+      [[0.0, lab[0]], [1.0, 1 - lab[0]]].each do |target, distance|
+        share = distance.zero? ? 1.0 : [step * 0.005 / distance, 1.0].min
+        mixed = lab.zip([target, 0.0, 0.0]).map { |from, to| from + (to - from) * share }
+        hex = "#" + ColorSpace.to_srgb("oklab", mixed).map { |channel| format("%02x", (channel * 255).round) }.join
+        return hex if Zaniah::Color.parse(hex).contrast_ratio(background) >= AA
+      end
+    end
+    nil
+  end
+  private_class_method :readable
 
   def composite(color, backdrop) = color.a >= 1 ? color : backdrop.mix(color, color.a).with_alpha(1)
   private_class_method :composite
@@ -509,7 +528,10 @@ module Auva
       themes.each_with_index.sum do |theme, index|
         results = Auva.contrast(theme)
         if options[:check] || options[:strict]
-          results.each { |result| out.puts "#{result.pair}: #{format("%.2f", result.ratio)}:1 #{result.aaa ? "AAA" : result.aa ? "AA" : "FAIL"}" }
+          results.each do |result|
+            hint = " (try #{result.pair[/\w+/]} #{result.suggestion})" if result.suggestion
+            out.puts "#{result.pair}: #{format("%.2f", result.ratio)}:1 #{result.aaa ? "AAA" : result.aa ? "AA" : "FAIL"}#{hint}"
+          end
         end
         if options[:export]
           destination = themes.length == 1 ? options[:export] : File.join(options[:export], names[index])

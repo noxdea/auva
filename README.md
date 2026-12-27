@@ -84,6 +84,13 @@ Check contrast and fail when any required pair misses WCAG AA:
 auva tokens.jsonc --check --strict
 ```
 
+For each pair that fails, the check suggests the nearest color of the same hue that
+passes, and `Auva.contrast` returns it as `suggestion`:
+
+```text
+text_muted / background: 2.85:1 FAIL (try text_muted #757575)
+```
+
 ## Token format
 
 | Category | Description |

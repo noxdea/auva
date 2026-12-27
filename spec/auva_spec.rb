@@ -194,6 +194,21 @@ RSpec.describe Auva do
     expect(results[2].ratio).to eq(1.0)
   end
 
+  it "suggests the nearest readable color for a pair that fails" do
+    theme = load_source('{"extends":"light","colors":{"background":"#fff","text":"#999","accent":"#f97316","border":"#0000ff","surface":"#000"}}')
+    results = Auva.contrast(theme, pairs: [%w[text background], %w[accent background], %w[border surface], %w[surface background]])
+    expect(results.map(&:suggestion)).to match(["#757575", /\A#c[0-9a-f]{5}\z/, /ff\z/, nil])
+    expect(Zaniah::Color.parse(results[1].suggestion).contrast_ratio("#fff")).to be_between(4.5, 4.7)
+    expect(Zaniah::Color.parse(results[2].suggestion).contrast_ratio("#000")).to be_between(4.5, 4.7)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "tokens.jsonc")
+      File.write(path, '{"extends":"light","colors":{"background":"#fff","text":"#999"}}')
+      out = StringIO.new
+      expect(Auva::CLI.run([path, "--check"], out: out)).to eq(0)
+      expect(out.string).to include("text / background: 2.85:1 FAIL (try text #757575)\n")
+    end
+  end
+
   it "draws the sheet title and labels" do
     width, _height, pixels = Zaniah::PNG.decode(Auva::Preview.render(Zaniah::Theme.dark, category: :spacing, width: 320, height: 90))
     title = (32...60).flat_map { |y| (32...200).map { |x| pixels.byteslice((y * width + x) * 4, 4) } }

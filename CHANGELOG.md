@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Read colors in every W3C color space, such as `oklch`, `lab`, `hsl`, and `display-p3`. They needed a `hex` fallback before.
+- Suggest the nearest readable color for each pair that fails `--check`, and return it as `Contrast#suggestion`.
 
 ## 0.2.1 — 2026-12-24
 

@@ -45,6 +45,16 @@ module Auva
       [-0.0405757452148008, 1.112286803280317, -0.0717110580655164],
       [-0.0763729366746601, -0.4214933324022432, 1.5869240198367816]
     ].freeze
+    SRGB_TO_LMS = [
+      [0.4122214708, 0.5363325363, 0.0514459929],
+      [0.2119034982, 0.6806995451, 0.1073969566],
+      [0.0883024619, 0.2817188376, 0.6299787005]
+    ].freeze
+    LMS_TO_OKLAB = [
+      [0.2104542553, 0.7936177850, -0.0040720468],
+      [1.9779984951, -2.4285922050, 0.4505937099],
+      [0.0259040371, 0.7827717662, -0.8086757660]
+    ].freeze
     private_constant(*constants)
 
     module_function
@@ -69,6 +79,11 @@ module Auva
       when "xyz-d50" then xyz_d50(components)
       end
       channels&.map { |channel| channel.to_f.clamp(0.0, 1.0) }
+    end
+
+    # The lightness, a, and b of sRGB channels from 0 to 1.
+    def srgb_to_oklab(channels)
+      multiply(LMS_TO_OKLAB, multiply(SRGB_TO_LMS, channels.map { |channel| decode(channel) }).map { |value| Math.cbrt(value) })
     end
 
     def multiply(matrix, vector) = matrix.map { |row| row.zip(vector).sum { |factor, value| factor * value } }

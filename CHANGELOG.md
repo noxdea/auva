@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Read `a98-rgb`, `rec2020`, and `prophoto-rgb` colors with a negative component, which stopped loading with a `TypeError`.
+
 ## 0.2.2 — 2026-12-28
 
 - Read colors in every W3C color space, such as `oklch`, `lab`, `hsl`, and `display-p3`. They needed a `hex` fallback before.

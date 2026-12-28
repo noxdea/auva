@@ -87,7 +87,7 @@ module Auva
     end
 
     def multiply(matrix, vector) = matrix.map { |row| row.zip(vector).sum { |factor, value| factor * value } }
-    def power(value, exponent) = value.negative? ? -(-value**exponent) : value**exponent
+    def power(value, exponent) = value.negative? ? -((-value)**exponent) : value**exponent
     def decode(value) = value.abs <= 0.04045 ? value / 12.92 : power((value.abs + 0.055) / 1.055, 2.4) * (value <=> 0)
     def encode(value) = value.abs <= 0.0031308 ? value * 12.92 : (1.055 * value.abs**(1 / 2.4) - 0.055) * (value <=> 0)
     def xyz(values) = multiply(XYZ_TO_SRGB, values).map { |channel| encode(channel) }

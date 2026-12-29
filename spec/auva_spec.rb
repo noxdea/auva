@@ -258,6 +258,7 @@ RSpec.describe Auva do
     path = File.join(directory, "tokens.jsonc")
     File.write(path, '{"extends":"light"}')
     watcher = Auva::Watcher.new(path)
+    expect(watcher.error.message).to eq("no watcher")
     File.write(path, '{"extends":"dark"}')
     File.utime(Time.now + 10, Time.now + 10, path)
     expect(watcher.poll).to be(true)
@@ -293,7 +294,31 @@ RSpec.describe Auva do
     FileUtils.remove_entry(directory) if directory
   end
 
+  it "reports each error once while native watching is unavailable" do
+    allow(Zaniah::Platform).to receive(:watch).and_raise(Zaniah::Error, "no watcher")
+    directory = Dir.mktmpdir("auva")
+    path = File.join(directory, "tokens.jsonc")
+    File.write(path, '{"extends":"light"}')
+    out, err, status = StringIO.new, StringIO.new, nil
+    thread = Thread.new { status = Auva::CLI.run([path, "--watch"], out: out, err: err) }
+    wait_until { out.string.include?("watching") }
+    sleep 0.25
+    expect(err.string).to eq("")
+    File.write(path, "{")
+    File.utime(Time.now + 10, Time.now + 10, path)
+    wait_until { err.string.include?("Expected") }
+    sleep 0.25
+    expect(err.string.lines.length).to eq(1)
+    thread.raise(Interrupt)
+    thread.join
+    expect(status).to eq(0)
+  ensure
+    thread&.kill&.join
+    FileUtils.remove_entry(directory) if directory
+  end
+
   it "writes deterministic category sheets" do
+    expect(Auva::Png.text_system.font.family).to eq(Zaniah::TextSystem::FontDB.new(paths: []).find.family)
     directory = Dir.mktmpdir("auva")
     expect(Auva::CLI.run(["--builtin", "dark", "--export", File.join(directory, "nested")])).to eq(0)
     expect(Dir[File.join(directory, "nested", "*.png")].map { |path| File.basename(path) }).to include("colors.png", "typography.png", "buttons.png")
@@ -368,7 +393,7 @@ RSpec.describe Auva do
       "lab" => ->(level) { level <= 0.08 ? level * 100 / (24_389 / 27.0) : ((level * 100 + 16) / 116)**3 }
     }
     curves.each do |space, linear|
-      [0, 0.001, 0.02, 0.05, 0.09, 0.11, 0.5, 0.9].each do |level|
+      [0, 0.001, 0.02, 0.03, 0.05, 0.09, 0.11, 0.5, 0.9].each do |level|
         components = space == "lab" ? [level * 100, 0, 0] : [level] * 3
         expect(w3c(space, components).to_a).to match([*[be_within(1e-4).of(srgb(linear.call(level)))] * 3, 1.0]), "#{space} #{level}"
       end

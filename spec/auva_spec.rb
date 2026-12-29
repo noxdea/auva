@@ -393,7 +393,7 @@ RSpec.describe Auva do
       "lab" => ->(level) { level <= 0.08 ? level * 100 / (24_389 / 27.0) : ((level * 100 + 16) / 116)**3 }
     }
     curves.each do |space, linear|
-      [0, 0.001, 0.02, 0.03, 0.05, 0.09, 0.11, 0.5, 0.9].each do |level|
+      [0, 0.001, 0.02, 0.03, 0.0325, 0.05, 0.09, 0.11, 0.5, 0.9].each do |level|
         components = space == "lab" ? [level * 100, 0, 0] : [level] * 3
         expect(w3c(space, components).to_a).to match([*[be_within(1e-4).of(srgb(linear.call(level)))] * 3, 1.0]), "#{space} #{level}"
       end
